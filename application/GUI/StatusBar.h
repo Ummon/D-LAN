@@ -53,6 +53,7 @@ namespace GUI
 
    public slots:
       void dockLogVisibilityChanged(bool);
+      void dockGraphsVisibilityChanged(bool);
 
    private slots:
       void coreConnecting();

@@ -147,6 +147,9 @@
    </widget>
   </widget>
   <widget class="QDockWidget" name="dockGraphs">
+   <property name="windowTitle">
+    <string>Graphs</string>
+   </property>
    <attribute name="dockWidgetArea">
     <number>8</number>
    </attribute>

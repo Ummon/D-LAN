@@ -127,6 +127,8 @@ MainWindow::MainWindow(QSharedPointer<RCC::ICoreConnection> coreConnection, QWid
    connect(this->ui->tblLog->verticalScrollBar(), &QScrollBar::valueChanged, this, &MainWindow::logScrollChanged);
    connect(this->ui->dockLog, &QDockWidget::visibilityChanged, statusBar, &StatusBar::dockLogVisibilityChanged);
 
+   connect(this->ui->dockGraphs, &QDockWidget::visibilityChanged, statusBar, &StatusBar::dockGraphsVisibilityChanged);
+
    this->ui->grip->setVisible(false);
    this->ui->grip->installEventFilter(this);
    new WindowFrame(this);

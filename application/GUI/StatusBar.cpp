@@ -92,6 +92,11 @@ void StatusBar::dockLogVisibilityChanged(bool visibility)
    this->ui->butLog->setChecked(visibility);
 }
 
+void StatusBar::dockGraphsVisibilityChanged(bool visibility)
+{
+   this->ui->butGraphs->setChecked(visibility);
+}
+
 void StatusBar::coreConnecting()
 {
    this->ui->butConnectToLocal->setDisabled(true);
