@@ -36,8 +36,18 @@ namespace UM
       virtual QList<IChunksUploader*> getChunksUploaders() const = 0;
 
       /**
-        * @return Byte/s.
+        * @return The current upload rate in [Byte/s].
         */
       virtual quint64 getUploadRate() = 0;
+
+      /**
+        * Returns the upload rates values from the given position and the position of the last value returned.
+        * If the position is located before the smallest known position then all the known values are given.
+        * One sample per second, the last one is the current second: its value can still change.
+        * The sample numbers are the same as the ones of 'DM::IDownloadManager::getDownloadRatesFrom(..)'.
+        * See 'Common::TransferRateCalculator::getTransferRatesRange(..)'.
+        * @return in [Byte/s].
+        */
+      virtual std::pair<QList<quint64>, quint64> getUploadRatesFrom(quint64 from) = 0;
    };
 }

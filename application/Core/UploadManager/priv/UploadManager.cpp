@@ -76,6 +76,11 @@ quint64 UploadManager::getUploadRate()
    return this->transferRateCalculator.getTransferRate();
 }
 
+std::pair<QList<quint64>, quint64> UploadManager::getUploadRatesFrom(quint64 from)
+{
+   return this->transferRateCalculator.getTransferRatesRange(from);
+}
+
 void UploadManager::getChunks(
    const QList<PM::GetChunkParams>& chunksParams,
    const QSharedPointer<PM::ISocket>& socket

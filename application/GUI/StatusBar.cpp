@@ -21,6 +21,7 @@
 using namespace GUI;
 
 #include <Common/Global.h>
+#include <Common/ProtoHelper.h>
 #include <Common/Settings.h>
 
 #include <DialogAbout.h>
@@ -117,8 +118,8 @@ void StatusBar::coreDisconnected()
 
 void StatusBar::newState(const Protos::GUI::State& state)
 {
-   this->setDownloadRate(state.stats().download_rate());
-   this->setUploadRate(state.stats().upload_rate());
+   this->setDownloadRate(Common::ProtoHelper::getCurrentDownloadRate(state));
+   this->setUploadRate(Common::ProtoHelper::getCurrentUploadRate(state));
 
    qint64 totalSharing = 0;
    for (int i = 0; i < state.peers_size(); i++)

@@ -279,7 +279,7 @@ private slots:
       f.switchView();
       f.add(1);
       f.state.mutable_downloads(0)->set_downloaded_bytes(1000);
-      f.state.mutable_stats()->set_download_rate(1000);
+      f.state.mutable_stats()->add_transfer_rates()->set_download_rate(1000);
       for (int i = 0; i < 9; ++i)
          f.send();
       QCOMPARE(flat->rowCount(), 0);

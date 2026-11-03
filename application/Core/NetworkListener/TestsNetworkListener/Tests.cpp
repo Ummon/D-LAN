@@ -89,6 +89,7 @@ namespace
       void removeDownloads(QList<quint64>) override {}
       void pauseDownloads(QList<quint64>, bool) override {}
       quint64 getDownloadRate() override { return 0; }
+      std::pair<QList<quint64>, quint64> getDownloadRatesFrom(quint64) override { return { { 0 }, 0 }; }
       QList<QSharedPointer<DM::IChunkDownloader>> getTheFirstUnfinishedChunks(int n) override
       {
          QList<QSharedPointer<DM::IChunkDownloader>> unfinishedChunks;

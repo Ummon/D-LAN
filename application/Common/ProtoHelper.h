@@ -26,6 +26,7 @@
 #include <google/protobuf/message.h>
 
 #include <Protos/common.pb.h>
+#include <Protos/gui_protocol.pb.h>
 #include <Common/Path.h>
 
 namespace Common
@@ -50,22 +51,6 @@ namespace Common
    class ProtoHelper
    {
    public:
-
-      /*
-      Obsolete, see the commented implementation below.
-      template <typename T>
-      static void setStr(T& mess, void (T::*setter)(const char*), const QString& str);
-
-      template <typename T>
-      static QString getStr(const T& mess, const std::string& (T::*getter)() const);
-
-      template <typename T>
-      static void addRepeatedStr(T& mess, void (T::*adder)(const char*), const QString& str);
-
-      template <typename T>
-      static QString getRepeatedStr(const T& mess, const std::string& (T::*getter)(int) const, int i);
-      */
-
       static void setLang(Protos::Common::Language& langMess, const QLocale& locale);
       static QLocale getLang(const Protos::Common::Language& langMess);
 
@@ -85,6 +70,10 @@ namespace Common
       static Path getPath(const Protos::Common::Entry& entry, bool absolutePath = false);
 
       static bool isRoot(const Protos::Common::Entry& entry);
+
+      static quint64 getCurrentDownloadRate(const Protos::GUI::State& state);
+
+      static quint64 getCurrentUploadRate(const Protos::GUI::State& state);
 
       static QString getDebugStr(const google::protobuf::Message& mess);
 

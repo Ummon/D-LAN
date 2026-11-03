@@ -36,11 +36,39 @@ using namespace Common;
   * see 'getTransferRateAt(..)' and 'getTransferRatesRange(..)'.
   */
 
+/**
+  * Sample 0 of the history is the first second after the creation of this object.
+  */
 TransferRateCalculator::TransferRateCalculator()
 {
    this->reset();
    memset(this->transferRateHistory, 0, sizeof(this->transferRateHistory));
    this->timerTransferRateHistory.start();
+}
+
+/**
+  * Sample 0 of the history is the first second after the start of 'historyOrigin', which must be started.
+  * Calculators created with the same origin have the same sample numbers. The samples before the creation are 0.
+  */
+TransferRateCalculator::TransferRateCalculator(const QElapsedTimer& historyOrigin)
+   : timerTransferRateHistory(historyOrigin)
+{
+   Q_ASSERT(historyOrigin.isValid());
+   this->reset();
+   memset(this->transferRateHistory, 0, sizeof(this->transferRateHistory));
+}
+
+/**
+  * An origin for the history, the same one for the whole process. It's started by the first call.
+  */
+QElapsedTimer TransferRateCalculator::sharedHistoryOrigin()
+{
+   static const QElapsedTimer origin = [] {
+      QElapsedTimer timer;
+      timer.start();
+      return timer;
+   }();
+   return origin;
 }
 
 void TransferRateCalculator::addData(qint64 bytes)
@@ -63,8 +91,10 @@ quint64 TransferRateCalculator::getTransferRate()
 }
 
 /**
-  * @param n Age of the sample in seconds: 0 is the current second (its value can still change), 1 the previous one, etc.
-  * @return Rate in [B/s] at the given second, 0 if it is older than the history or than this object.
+  * @param n Sample number: sample 0 is the first second after the creation of this object or after the start
+  *          of its history origin, see the constructors, then 1, 2, etc.
+  *          The current sample (its value can still change) is the last one.
+  * @return Rate in [B/s] of the given sample, 0 if it isn't recorded yet or not anymore.
   */
 quint64 TransferRateCalculator::getTransferRateAt(quint64 n)
 {
@@ -75,21 +105,33 @@ quint64 TransferRateCalculator::getTransferRateAt(quint64 n)
 }
 
 /**
-  * @return The rates in [B/s] of 'nb' seconds, the newest first: element i is 'getTransferRateAt(from + i)'.
+  * Returns the transfer rates values from the given position and the position of the last value returned.
+  * If the position is located before the smallest known position then from is equal to the smallest position.
+  * If nb equals zero then the maximum of values is returned.
+  * No value after the current sample is returned: 'nb' is reduced if needed.
+  * @return The rates in [B/s] of the samples 'from' to the returned position, the oldest first.
+  *         When no value is returned (from is after the current sample) the position is 'from - 1'.
   */
-QList<quint64> TransferRateCalculator::getTransferRatesRange(quint64 from, int nb)
+std::pair<QList<quint64>, quint64> TransferRateCalculator::getTransferRatesRange(quint64 from, int nb)
 {
    QMutexLocker locker(&this->mutex);
    this->update(0);
 
-   QList<quint64> result;
-   if (nb <= 0)
-      return result;
+   const quint64 last = this->transferRateHistoryLastSec;
+   const quint64 first = last >= NB_SAVED_AVERAGED_RATE_SAMPLES ? last - NB_SAVED_AVERAGED_RATE_SAMPLES + 1 : 0;
+   if (from < first)
+      from = first;
 
-   result.reserve(nb);
-   for (int i = 0; i < nb; i++)
-      result << this->getSavedTransferRate(from + i);
-   return result;
+   QList<quint64> rates;
+   if (from > last) // 'from' > 0 here.
+      return { rates, from - 1 };
+
+   const quint64 to = nb > 0 ? qMin(last, from + nb - 1) : last;
+   rates.reserve(to - from + 1);
+   for (quint64 n = from; n <= to; n++)
+      rates << this->transferRateHistory[n % NB_SAVED_AVERAGED_RATE_SAMPLES];
+
+   return { rates, to };
 }
 
 void TransferRateCalculator::reset()
@@ -153,8 +195,9 @@ void TransferRateCalculator::updateTransferRateHistory()
 
 quint64 TransferRateCalculator::getSavedTransferRate(quint64 n) const
 {
-   if (n >= NB_SAVED_AVERAGED_RATE_SAMPLES || n > this->transferRateHistoryLastSec)
+   // Not recorded yet, or already overwritten.
+   if (n > this->transferRateHistoryLastSec || this->transferRateHistoryLastSec - n >= NB_SAVED_AVERAGED_RATE_SAMPLES)
       return 0;
 
-   return this->transferRateHistory[(this->transferRateHistoryLastSec - n) % NB_SAVED_AVERAGED_RATE_SAMPLES];
+   return this->transferRateHistory[n % NB_SAVED_AVERAGED_RATE_SAMPLES];
 }

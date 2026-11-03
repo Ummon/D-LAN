@@ -51,7 +51,8 @@ namespace
 
       quint64 update(quint64 rate)
       {
-         this->state.mutable_stats()->set_download_rate(rate);
+         this->state.mutable_stats()->clear_transfer_rates();
+         this->state.mutable_stats()->add_transfer_rates()->set_download_rate(rate);
          this->model.updateProgress(this->state);
          return this->model.getEta();
       }

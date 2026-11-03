@@ -225,8 +225,19 @@ void RemoteConnection::refresh()
    if (!this->isAuthorized() || !this->isListening())
       return;
 
-   const quint64 downloadRate = this->downloadManager->getDownloadRate();
-   const quint64 uploadRate = this->uploadManager->getUploadRate();
+   // The last sample sent was the current second, its value may have changed since: it's sent again.
+   // Both managers have the same sample numbers, but a new second may have started between the two calls:
+   // only the samples known by both are sent, the newer one will be sent with the next state.
+   const auto [downloadRates, lastDownloadSample] = this->downloadManager->getDownloadRatesFrom(this->lastTransferRateSampleSent);
+   const auto [uploadRates, lastUploadSample] = this->uploadManager->getUploadRatesFrom(this->lastTransferRateSampleSent);
+   const quint64 firstDownloadSample = lastDownloadSample + 1 - static_cast<quint64>(downloadRates.size());
+   const quint64 firstUploadSample = lastUploadSample + 1 - static_cast<quint64>(uploadRates.size());
+   const quint64 firstSample = std::max(firstDownloadSample, firstUploadSample);
+   const quint64 lastSample = std::min(lastDownloadSample, lastUploadSample);
+   const bool hasRates = firstSample <= lastSample; // Always the case with the real managers.
+
+   const quint64 currentDownloadRate = hasRates ? downloadRates[lastSample - firstDownloadSample] : 0;
+   const quint64 currentUploadRate = hasRates ? uploadRates[lastSample - firstUploadSample] : 0;
 
    Protos::GUI::State state;
 
@@ -237,8 +248,8 @@ void RemoteConnection::refresh()
    Protos::GUI::State::Peer* self = state.add_peers();
    self->mutable_peer_id()->set_hash(selfPeer->getID().getData(), Common::Hash::HASH_SIZE);
    self->set_sharing_amount(this->fileManager->getAmount());
-   self->set_download_rate(downloadRate);
-   self->set_upload_rate(uploadRate);
+   self->set_download_rate(currentDownloadRate);
+   self->set_upload_rate(currentUploadRate);
    self->set_nick(selfPeer->getNick().toStdString());
    self->set_core_version(Common::Global::getVersionFull().toStdString());
 
@@ -350,8 +361,18 @@ void RemoteConnection::refresh()
    // Warning: IFileManager::CacheStatus and Protos::GUI::State_Stats_CacheStatus must be compatible.
    stats->set_cache_status(static_cast<Protos::GUI::State::Stats::CacheStatus>(this->fileManager->getCacheStatus()));
    stats->set_progress(this->fileManager->getProgress());
-   stats->set_download_rate(downloadRate);
-   stats->set_upload_rate(uploadRate);
+
+   if (hasRates)
+   {
+      for (quint64 n = firstSample; n <= lastSample; n++)
+      {
+         Protos::GUI::State::TransferRates* rates = stats->add_transfer_rates();
+         rates->set_download_rate(downloadRates[n - firstDownloadSample]);
+         rates->set_upload_rate(uploadRates[n - firstUploadSample]);
+      }
+      this->lastTransferRateSampleSent = lastSample;
+   }
+   stats->set_last_transfer_rate_sample_number(this->lastTransferRateSampleSent);
 
    // Network interfaces.
    const QString& addressToListenStr = SETTINGS.get<QString>("listen_address");

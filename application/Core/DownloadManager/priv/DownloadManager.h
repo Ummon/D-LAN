@@ -100,6 +100,7 @@ namespace DM
       QList<QSharedPointer<IChunkDownloader>> getTheOldestUnfinishedChunks(int n) override;
 
       quint64 getDownloadRate() override;
+      std::pair<QList<quint64>, quint64> getDownloadRatesFrom(quint64 from) override;
 
    private slots:
       void peerBecomesAvailable(PM::IPeer* peer);
@@ -137,7 +138,8 @@ namespace DM
       QSharedPointer<PM::IPeerManager> peerManager;
       LinkedPeers linkedPeers; // Number of 'ChunkDownloader' each peer owns.
 
-      Common::TransferRateCalculator transferRateCalculator;
+      // Same sample numbers as the upload manager: the GUI gets both histories together.
+      Common::TransferRateCalculator transferRateCalculator { Common::TransferRateCalculator::sharedHistoryOrigin() };
 
       OccupiedPeers occupiedPeersAskingForHashes;
       OccupiedPeers occupiedPeersAskingForEntries;

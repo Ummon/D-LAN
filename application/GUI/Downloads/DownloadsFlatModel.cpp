@@ -397,7 +397,7 @@ void DownloadsFlatModel::updateProgress(const Protos::GUI::State& state)
 
    // ETA computation.
    const quint64 oldRate = this->dlRateValues[this->currentDlRateValueIndex];
-   const quint64 newRate = state.stats().download_rate();
+   const quint64 newRate = Common::ProtoHelper::getCurrentDownloadRate(state);
    this->sumDlRateValues -= oldRate;
    this->sumDlRateValues += newRate;
 

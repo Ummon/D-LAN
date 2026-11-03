@@ -5,6 +5,7 @@
 #include <QTemporaryDir>
 
 #include <Common/Global.h>
+#include <Common/ProtoHelper.h>
 #include <Common/Network/MessageSocket.h>
 #include <Common/RemoteCoreController/Builder.h>
 #include <Common/RemoteCoreController/IBrowseResult.h>
@@ -137,8 +138,10 @@ private slots:
 
       // The status bar.
       QCOMPARE(state.stats().cache_status(), Protos::GUI::State::Stats::UP_TO_DATE);
-      QCOMPARE(state.stats().download_rate(), quint64(1572864));
-      QCOMPARE(state.stats().upload_rate(), quint64(2048));
+      QCOMPARE(state.stats().transfer_rates_size(), 1);
+      QCOMPARE(state.stats().transfer_rates(0).download_rate(), quint64(1572864));
+      QCOMPARE(state.stats().transfer_rates(0).upload_rate(), quint64(2048));
+      QCOMPARE(state.stats().last_transfer_rate_sample_number(), quint64(0));
 
       // The same file always gives the same IDs.
       State other;
@@ -226,8 +229,8 @@ private slots:
       QCOMPARE(state.loadFromJson(R"({ "peers": [ { "name": "a", "self": true, "download_rate": "5 GiB/s", "upload_rate": 6000000000 } ] })"), QString());
       QCOMPARE(state.getState().peers(0).download_rate(), quint64(5368709120));
       QCOMPARE(state.getState().peers(0).upload_rate(), quint64(6000000000));
-      QCOMPARE(state.getState().stats().download_rate(), quint64(5368709120));
-      QCOMPARE(state.getState().stats().upload_rate(), quint64(6000000000));
+      QCOMPARE(Common::ProtoHelper::getCurrentDownloadRate(state.getState()), quint64(5368709120));
+      QCOMPARE(Common::ProtoHelper::getCurrentUploadRate(state.getState()), quint64(6000000000));
    }
 
    void errors_data()

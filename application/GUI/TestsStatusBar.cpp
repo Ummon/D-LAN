@@ -109,8 +109,13 @@ private slots:
          emit f.connection->connected();
 
          Protos::GUI::State state;
-         state.mutable_stats()->set_download_rate(2048);
-         state.mutable_stats()->set_upload_rate(1024);
+         // The oldest rate comes first, the bar shows the latest one.
+         auto* older = state.mutable_stats()->add_transfer_rates();
+         older->set_download_rate(999999);
+         older->set_upload_rate(999999);
+         auto* latest = state.mutable_stats()->add_transfer_rates();
+         latest->set_download_rate(2048);
+         latest->set_upload_rate(1024);
          state.mutable_stats()->set_cache_status(Protos::GUI::State::Stats::HASHING_IN_PROGRESS);
          state.mutable_stats()->set_progress(4200);
          state.add_peers()->set_sharing_amount(1024);

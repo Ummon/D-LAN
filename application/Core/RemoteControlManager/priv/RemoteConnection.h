@@ -151,5 +151,7 @@ namespace RCM
       quint64 saltChallenge;
 
       QList<QNetworkInterface> interfaces; // We are caching the interfaces because the call of 'QNetworkInterface::allInterfaces()' for each refresh is too heavy.
+
+      quint64 lastTransferRateSampleSent = 0;
    };
 }

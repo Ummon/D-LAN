@@ -53,7 +53,14 @@ message State {
       uint32 progress = 3; // 0 to 10000. Total progress of the file.
       Common.Hash peer_id = 4;
    }
+   message TransferRates {
+      uint64 download_rate = 1; // [byte/s].
+      uint64 upload_rate = 2; // [byte/s].
+   }
    message Stats {
+      reserved 3, 4;
+      reserved "download_rate", "upload_rate"; // Replaced by 'transfer_rates'.
+
       enum CacheStatus {
          INITIAL_SCANNING_IN_PROGRESS = 0;
          SCANNING_IN_PROGRESS = 1; // 1st pass: grab all file/dir names and their size and index it.
@@ -63,8 +70,13 @@ message State {
       }
       CacheStatus cache_status = 1;
       uint32 progress = 2; // 0 to 10000.
-      uint64 download_rate = 3; // [byte/s].
-      uint64 upload_rate = 4; // [byte/s].
+
+      // One sample per second, the oldest first, numbered from 'last_transfer_rate_sample_number - transfer_rates_size + 1'
+      // to 'last_transfer_rate_sample_number'. Always contains the latest value, the current second: it can still change.
+      // The first state of a connection gives all the known history (20 minutes at most), then each state starts from
+      // the last sample of the previous one: its new value replaces the old one.
+      repeated TransferRates transfer_rates = 5;
+      uint64 last_transfer_rate_sample_number = 6;
    }
    message Peer {
       enum PeerStatus {

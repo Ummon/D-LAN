@@ -46,6 +46,7 @@ namespace UM
       QList<IChunksUploader*> getChunksUploaders() const override;
 
       quint64 getUploadRate() override;
+      std::pair<QList<quint64>, quint64> getUploadRatesFrom(quint64 from) override;
 
    private:
       void getChunks(
@@ -55,7 +56,8 @@ namespace UM
 
       LOG_INIT_H("UploadManager")
 
-      Common::TransferRateCalculator transferRateCalculator;
+      // Same sample numbers as the download manager: the GUI gets both histories together.
+      Common::TransferRateCalculator transferRateCalculator { Common::TransferRateCalculator::sharedHistoryOrigin() };
 
       QSharedPointer<PM::IPeerManager> peerManager;
 

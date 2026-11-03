@@ -173,6 +173,24 @@ bool ProtoHelper::isRoot(const Protos::Common::Entry& entry)
    return entry.path().empty();
 }
 
+/**
+  * @return The latest download rate of 'Protos.GUI.State.Stats.transfer_rates', the oldest rate comes first.
+  */
+quint64 ProtoHelper::getCurrentDownloadRate(const Protos::GUI::State& state)
+{
+   const auto& rates = state.stats().transfer_rates();
+   return rates.empty() ? 0 : rates[rates.size() - 1].download_rate();
+}
+
+/**
+  * @return The latest upload rate of 'Protos.GUI.State.Stats.transfer_rates', the oldest rate comes first.
+  */
+quint64 ProtoHelper::getCurrentUploadRate(const Protos::GUI::State& state)
+{
+   const auto& rates = state.stats().transfer_rates();
+   return rates.empty() ? 0 : rates[rates.size() - 1].upload_rate();
+}
+
 QString ProtoHelper::getDebugStr(const google::protobuf::Message& mess)
 {
    std::string debugString;
@@ -188,63 +206,6 @@ QString ProtoHelper::getDebugStr(const google::protobuf::Message& mess)
       return QString("Error: can't transform message into JSON: %1").arg(status.message());
 
    return "<pre style=\"margin: 0px; padding: 0px\">" + QString::fromStdString(debugString) + "</pre>";
-
-   // Commented because MessageJsonString uses base64 encoding.
-   // Very dirty : substitute the bytes representation (ascii + escaped octal number) with a hexadecimal representation.
-   // hash: "ID\214\351\t\003\312w\213u\320\236@0o\032\220\"(\033"
-   // const QString prefix("\"hash\": \"");
-   // int pos = 0;
-   // while ((pos = str.indexOf(prefix, pos)) != -1)
-   // {
-   //    pos += prefix.size();
-   //    const int initialPos = pos;
-   //    QString hashHex;
-   //    hashHex.reserve(2 * Hash::HASH_SIZE);
-   //    while (str[pos] != '"')
-   //    {
-   //       if (str[pos] != '\\')
-   //       {
-   //          hashHex.append(QString::number(str[pos].toLatin1(), 16));
-   //          pos++;
-   //       }
-   //       else
-   //       {
-   //          switch (str[pos+1].toLatin1())
-   //          {
-   //          case 'r':
-   //             hashHex.append("0d");
-   //             pos += 2;
-   //             break;
-   //          case 'n':
-   //             hashHex.append("0a");
-   //             pos += 2;
-   //             break;
-   //          case 't':
-   //             hashHex.append("09");
-   //             pos += 2;
-   //             break;
-   //          case '"':
-   //          case '\'':
-   //          case '\\':
-   //             hashHex.append(QString::number(str[pos+1].toLatin1(), 16));
-   //             pos += 2;
-   //             break;
-   //          default: // It's an octal number, for example : "\123"
-   //             bool ok;
-   //             hashHex.append(QString("%1").arg(str.mid(pos+1, 3).toInt(&ok, 8), 2, 16, QLatin1Char('0')));
-   //             pos += 4;
-   //          }
-   //       }
-   //    }
-      /* Used during debugging :
-      const int length = hashHex.size();
-      const QString hash = str.mid(initialPos, pos - initialPos);*/
-
-      // str.replace(initialPos, pos - initialPos, hashHex);
-      // pos = initialPos + 2 * Hash::HASH_SIZE;
-  // }
-
-   // return str;
 }
 
 QString ProtoHelper::readString(const quint8*& p, const quint8* end)

@@ -57,31 +57,60 @@ private slots:
    }
 
    /**
-     * One sample per second, the newest first. Seconds without any update are 0,
-     * and the sample saved just before such a gap is kept.
+     * One sample per second, numbered from the creation, the oldest first. Seconds without any update and
+     * samples not recorded yet are 0, and the sample saved just before a gap is kept.
      */
    void history()
    {
       using Rates = QList<quint64>;
+      using Range = std::pair<Rates, quint64>; // Rates and position of the last one.
       Common::TransferRateCalculator calculator;
       calculator.addData(30000);
 
-      QTest::qSleep(150); // Second 0.
+      QTest::qSleep(150); // Sample 0.
       QCOMPARE(calculator.getTransferRateAt(0), quint64(10000));
-      QCOMPARE(calculator.getTransferRatesRange(0, 3), Rates({ 10000, 0, 0 }));
+      QCOMPARE(calculator.getTransferRateAt(1), quint64(0)); // Not recorded yet.
+      QCOMPARE(calculator.getTransferRatesRange(0, 3), Range({ 10000 }, 0)); // Only up to the current sample.
+      QCOMPARE(calculator.getTransferRatesRange(1), Range({}, 0));
 
-      QTest::qSleep(2500); // Second 2, second 1 had no update.
-      QCOMPARE(calculator.getTransferRatesRange(0, 3), Rates({ 10000, 0, 10000 }));
+      QTest::qSleep(2500); // Sample 2, sample 1 had no update.
+      QCOMPARE(calculator.getTransferRatesRange(0), Range({ 10000, 0, 10000 }, 2));
+      QCOMPARE(calculator.getTransferRatesRange(1, 1), Range({ 0 }, 1));
 
-      QTest::qSleep(2000); // Second 4, the data has left the averaging window.
-      QCOMPARE(calculator.getTransferRatesRange(0, 5), Rates({ 0, 0, 10000, 0, 10000 }));
+      QTest::qSleep(2000); // Sample 4, the data has left the averaging window.
+      QCOMPARE(calculator.getTransferRatesRange(0, 5), Range({ 10000, 0, 10000, 0, 0 }, 4));
+      QCOMPARE(calculator.getTransferRatesRange(3), Range({ 0, 0 }, 4));
 
-      QTest::qSleep(3500); // Second 8, idle for longer than the averaging period.
-      QCOMPARE(calculator.getTransferRateAt(6), quint64(10000));
-      QCOMPARE(calculator.getTransferRatesRange(0, 9), Rates({ 0, 0, 0, 0, 0, 0, 10000, 0, 10000 }));
-      QCOMPARE(calculator.getTransferRatesRange(7, 3), Rates({ 0, 10000, 0 }));
-      QCOMPARE(calculator.getTransferRatesRange(0, 0), Rates());
+      QTest::qSleep(3500); // Sample 8, idle for longer than the averaging period.
+      QCOMPARE(calculator.getTransferRateAt(2), quint64(10000));
+      QCOMPARE(calculator.getTransferRatesRange(0), Range({ 10000, 0, 10000, 0, 0, 0, 0, 0, 0 }, 8));
+      QCOMPARE(calculator.getTransferRatesRange(1, 3), Range({ 0, 10000, 0 }, 3));
+      QCOMPARE(calculator.getTransferRatesRange(9), Range({}, 8));
+      QCOMPARE(calculator.getTransferRatesRange(20), Range({}, 19));
       QCOMPARE(calculator.getTransferRateAt(20 * 60), quint64(0));
+   }
+
+   /**
+     * Calculators created with the same origin have the same sample numbers, whenever they are created.
+     * The samples before the creation are 0.
+     */
+   void sharedHistoryOrigin()
+   {
+      using Range = std::pair<QList<quint64>, quint64>;
+      QVERIFY(Common::TransferRateCalculator::sharedHistoryOrigin().isValid());
+      QVERIFY(Common::TransferRateCalculator::sharedHistoryOrigin() == Common::TransferRateCalculator::sharedHistoryOrigin());
+
+      QElapsedTimer origin;
+      origin.start();
+      Common::TransferRateCalculator first(origin);
+
+      QTest::qSleep(1200);
+      Common::TransferRateCalculator second(origin);
+      second.addData(30000);
+
+      QTest::qSleep(150); // Sample 1.
+      QCOMPARE(first.getTransferRatesRange(0), Range({ 0, 0 }, 1));
+      QCOMPARE(second.getTransferRatesRange(0), Range({ 0, 10000 }, 1));
    }
 };
 

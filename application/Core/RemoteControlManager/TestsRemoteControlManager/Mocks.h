@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <cstring>
+#include <utility>
 #include <QElapsedTimer>
 
 #include <priv/RemoteConnection.h>
@@ -110,17 +112,36 @@ public:
    QString getCacheTree_debug() const override { return {}; }
 };
 
+// A history of transfer rates, given as 'Common::TransferRateCalculator::getTransferRatesRange(..)' does.
+struct TransferRatesHistory
+{
+   QList<quint64> rates { 0 }; // The known samples, the last one is 'lastSample'.
+   quint64 lastSample = 0;
+
+   std::pair<QList<quint64>, quint64> from(quint64 from) const
+   {
+      const quint64 first = this->lastSample + 1 - this->rates.size();
+      from = std::max(from, first);
+      if (from > this->lastSample)
+         return { {}, from - 1 };
+      return { this->rates.mid(from - first), this->lastSample };
+   }
+};
+
 class UploadManager : public UM::IUploadManager
 {
 public:
+   TransferRatesHistory rates;
    QList<UM::IChunksUploader*> getChunksUploaders() const override { return {}; }
-   quint64 getUploadRate() override { return 0; }
+   quint64 getUploadRate() override { return this->rates.rates.last(); }
+   std::pair<QList<quint64>, quint64> getUploadRatesFrom(quint64 from) override { return this->rates.from(from); }
 };
 
 class DownloadManager : public DM::IDownloadManager
 {
 public:
    QList<DM::IDownload*> downloads;
+   TransferRatesHistory rates;
    void addDownload(const Protos::Common::Entry&, PM::IPeer*, const Common::Hash&, const QString&) override {}
    void addDownload(const Protos::Common::Entry&, PM::IPeer*, const QString&) override {}
    QList<DM::IDownload*> getDownloads() const override { return this->downloads; }
@@ -130,7 +151,8 @@ public:
    void pauseDownloads(QList<quint64>, bool) override {}
    QList<QSharedPointer<DM::IChunkDownloader>> getTheFirstUnfinishedChunks(int) override { return {}; }
    QList<QSharedPointer<DM::IChunkDownloader>> getTheOldestUnfinishedChunks(int) override { return {}; }
-   quint64 getDownloadRate() override { return 0; }
+   quint64 getDownloadRate() override { return this->rates.rates.last(); }
+   std::pair<QList<quint64>, quint64> getDownloadRatesFrom(quint64 from) override { return this->rates.from(from); }
 };
 
 class ChatSystem : public CS::IChatSystem

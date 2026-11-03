@@ -205,6 +205,71 @@ private slots:
       QCOMPARE(result.peer_ids_size(), 1);
    }
 
+   /**
+     * The download and upload rates of the same second are sent together. The first state gives all the known
+     * history, the next ones start from the last sample sent: it was the current second, its value may have changed.
+     */
+   void transferRates()
+   {
+      auto downloads = QSharedPointer<DownloadManager>::create();
+      auto uploads = QSharedPointer<UploadManager>::create();
+      auto* socket = new BufferedSocket;
+      QScopedPointer<RCM::RemoteConnection> connection(this->newConnection(socket, {}, {}, {}, downloads, uploads));
+      connection->startListening();
+      const auto refresh = [&] {
+         // No new state is sent until the previous one is acknowledged.
+         socket->receive(Common::MessageHeader::GUI_STATE_RESULT, Protos::Common::Null());
+         socket->output.clear();
+         socket->receive(Common::MessageHeader::GUI_REFRESH, Protos::Common::Null());
+         const auto messages = socket->messages();
+         return messages.size() == 1 && messages[0].getHeader().getType() == Common::MessageHeader::GUI_STATE ?
+            messages[0].getMessage<Protos::GUI::State>() : Protos::GUI::State();
+      };
+      using Rates = QList<std::pair<quint64, quint64>>; // Download and upload rates.
+      const auto rates = [](const Protos::GUI::State& state) {
+         Rates rates;
+         for (const auto& sample : state.stats().transfer_rates())
+            rates << std::make_pair(sample.download_rate(), sample.upload_rate());
+         return rates;
+      };
+
+      // Sample 0 isn't known by the download manager anymore. Sample 4 of the upload manager has started
+      // after the call to the download manager: it isn't sent yet.
+      downloads->rates = { { 20, 30, 40 }, 3 };
+      uploads->rates = { { 1, 2, 3, 4, 5 }, 4 };
+      auto state = refresh();
+      QCOMPARE(rates(state), (Rates { { 20, 2 }, { 30, 3 }, { 40, 4 } }));
+      QCOMPARE(state.stats().last_transfer_rate_sample_number(), quint64(3));
+      QCOMPARE(state.peers(0).download_rate(), quint64(40)); // Ourself, the current rates.
+      QCOMPARE(state.peers(0).upload_rate(), quint64(4));
+
+      // Sample 3 has changed before the end of its second.
+      downloads->rates = { { 20, 30, 45, 50, 60 }, 5 };
+      uploads->rates = { { 1, 2, 3, 4, 5, 6 }, 5 };
+      state = refresh();
+      QCOMPARE(rates(state), (Rates { { 45, 4 }, { 50, 5 }, { 60, 6 } }));
+      QCOMPARE(state.stats().last_transfer_rate_sample_number(), quint64(5));
+      QCOMPARE(state.peers(0).download_rate(), quint64(60));
+      QCOMPARE(state.peers(0).upload_rate(), quint64(6));
+
+      // Still the same second.
+      downloads->rates = { { 61 }, 5 };
+      uploads->rates = { { 7 }, 5 };
+      state = refresh();
+      QCOMPARE(rates(state), (Rates { { 61, 7 } }));
+      QCOMPARE(state.stats().last_transfer_rate_sample_number(), quint64(5));
+
+      // A new connection gets all the history again.
+      downloads->rates = { { 1, 2, 3 }, 2 };
+      uploads->rates = { { 4, 5, 6 }, 2 };
+      socket = new BufferedSocket;
+      connection.reset(this->newConnection(socket, {}, {}, {}, downloads, uploads));
+      connection->startListening();
+      state = refresh();
+      QCOMPARE(rates(state), (Rates { { 1, 4 }, { 2, 5 }, { 3, 6 } }));
+      QCOMPARE(state.stats().last_transfer_rate_sample_number(), quint64(2));
+   }
+
    void ignoredExtensions()
    {
       const auto restoreSettings = qScopeGuard([] {
@@ -1116,12 +1181,12 @@ private:
 
    RCM::RemoteConnection* newConnection(BufferedSocket* socket, QSharedPointer<NL::INetworkListener> network = {},
       QSharedPointer<PM::IPeerManager> peers = {}, QSharedPointer<FileManager> files = {},
-      QSharedPointer<DownloadManager> downloads = {})
+      QSharedPointer<DownloadManager> downloads = {}, QSharedPointer<UploadManager> uploads = {})
    {
       if (!files)
          files = QSharedPointer<FileManager>::create();
       return new RCM::RemoteConnection(files, peers ? peers : PM::Builder::newPeerManager(files),
-         QSharedPointer<UploadManager>::create(), downloads ? downloads : QSharedPointer<DownloadManager>::create(),
+         uploads ? uploads : QSharedPointer<UploadManager>::create(), downloads ? downloads : QSharedPointer<DownloadManager>::create(),
          network, QSharedPointer<ChatSystem>::create(), socket, Common::Global::isLocal(socket->peerAddress()));
    }
 };

@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <utility>
+
 #include <QRecursiveMutex>
 #include <QElapsedTimer>
 #include <QList>
@@ -37,12 +39,15 @@ namespace Common
 
    public:
       TransferRateCalculator();
+      explicit TransferRateCalculator(const QElapsedTimer& historyOrigin);
+
+      static QElapsedTimer sharedHistoryOrigin();
 
       void addData(qint64 bytes);
       quint64 getTransferRate();
 
       quint64 getTransferRateAt(quint64 n);
-      QList<quint64> getTransferRatesRange(quint64 from, int nb);
+      std::pair<QList<quint64>, quint64> getTransferRatesRange(quint64 from, int nb = 0);
 
    private:
       void reset();

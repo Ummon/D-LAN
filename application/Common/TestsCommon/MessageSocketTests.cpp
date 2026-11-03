@@ -437,7 +437,7 @@ private slots:
          download->set_id(123);
          download->mutable_local_entry()->set_name(std::string(payloadSize, 'x'));
          download->mutable_local_entry()->mutable_shared_entry()->mutable_id()->set_hash(sender.getData(), Common::Hash::HASH_SIZE);
-         message.mutable_stats()->set_download_rate(456);
+         message.mutable_stats()->add_transfer_rates()->set_download_rate(456);
       }
       const QByteArray expected = frame(MessageHeader::GUI_STATE, &message, sender);
       if (shortWrites)

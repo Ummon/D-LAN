@@ -102,8 +102,18 @@ namespace DM
       virtual QList<QSharedPointer<IChunkDownloader>> getTheOldestUnfinishedChunks(int n) = 0;
 
       /**
-        * @return Byte/s.
+        * @return The current download rate in [Byte/s].
         */
       virtual quint64 getDownloadRate() = 0;
+
+      /**
+        * Returns the download rates values from the given position and the position of the last value returned.
+        * If the position is located before the smallest known position then all the known values are given.
+        * One sample per second, the last one is the current second: its value can still change.
+        * The sample numbers are the same as the ones of 'UM::IUploadManager::getUploadRatesFrom(..)'.
+        * See 'Common::TransferRateCalculator::getTransferRatesRange(..)'.
+        * @return in [Byte/s].
+        */
+      virtual std::pair<QList<quint64>, quint64> getDownloadRatesFrom(quint64 from) = 0;
    };
 }

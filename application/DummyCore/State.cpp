@@ -293,8 +293,12 @@ private:
 
       Protos::GUI::State::Stats* stats = this->state.state.mutable_stats();
       stats->set_cache_status(Protos::GUI::State::Stats::UP_TO_DATE);
-      stats->set_download_rate(protoPeers[self].download_rate());
-      stats->set_upload_rate(protoPeers[self].upload_rate());
+
+      // The state never changes: the history is a single sample.
+      Protos::GUI::State::TransferRates* rates = stats->add_transfer_rates();
+      rates->set_download_rate(protoPeers[self].download_rate());
+      rates->set_upload_rate(protoPeers[self].upload_rate());
+      stats->set_last_transfer_rate_sample_number(0);
    }
 
    /**

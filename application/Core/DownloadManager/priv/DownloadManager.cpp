@@ -373,6 +373,11 @@ quint64 DownloadManager::getDownloadRate()
    return this->transferRateCalculator.getTransferRate();
 }
 
+std::pair<QList<quint64>, quint64> DownloadManager::getDownloadRatesFrom(quint64 from)
+{
+   return this->transferRateCalculator.getTransferRatesRange(from);
+}
+
 void DownloadManager::peerBecomesAvailable(PM::IPeer* peer)
 {
    this->downloadQueue.peerBecomesAvailable(peer);
