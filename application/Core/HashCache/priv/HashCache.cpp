@@ -144,17 +144,24 @@ HashCache::HashCache(const QString& databaseFolder, int initialFileCheckDelay) :
          if (period > 0)
          {
             this->checkDeletedFileTimer = new QTimer(this->databaseContext);
-            this->checkDeletedFileTimer->setTimerType(Qt::PreciseTimer);
             this->checkDeletedFileTimer->setSingleShot(true);
-            const auto checkFiles = [this]
+            const auto startTimer = [this](int delay)
             {
-               this->checkDeletedFileTimer->start(this->checkFiles());
+               // Since Qt 6.12.1, a precise timer longer than 1'000'000 ms can't be created on Windows: Qt warns
+               // and makes it coarse. A long delay doesn't need to be precise anyway.
+               const int MAX_PRECISE_DELAY = 1000000; // [ms].
+               this->checkDeletedFileTimer->setTimerType(delay <= MAX_PRECISE_DELAY ? Qt::PreciseTimer : Qt::CoarseTimer);
+               this->checkDeletedFileTimer->start(delay);
+            };
+            const auto checkFiles = [this, startTimer]
+            {
+               startTimer(this->checkFiles());
             };
             this->checkDeletedFileTimer->callOnTimeout(this->databaseContext, checkFiles);
             if (initialFileCheckDelay == 0)
                QMetaObject::invokeMethod(this->databaseContext, checkFiles, Qt::QueuedConnection);
             else
-               this->checkDeletedFileTimer->start(initialFileCheckDelay);
+               startTimer(initialFileCheckDelay);
          }
       },
       Qt::BlockingQueuedConnection
