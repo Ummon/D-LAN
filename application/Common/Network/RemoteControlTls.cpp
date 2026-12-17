@@ -86,18 +86,22 @@ namespace
           X509_set_pubkey(cert.get(), key.get()) != 1)
          throw QString("Unable to initialize the remote-control TLS certificate");
 
-      X509_NAME* name = X509_get_subject_name(cert.get());
+      // Since OpenSSL 4.0 X509_get_subject_name() returns a const name, so build a
+      // standalone name and set both subject and issuer from it.
+      Handle<X509_NAME, X509_NAME_free> name(X509_NAME_new(), X509_NAME_free);
       // Qt's Schannel backend uses the CN as the name of the Windows key container
       // where it imports the private key. Without CN the key is ephemeral and Schannel,
       // which runs in LSASS, can't use it: every handshake fails with SEC_E_UNKNOWN_CREDENTIALS.
       // The CN is unique to not share a key container between identities. Our identity is
       // the certificate pin; hostname verification is not used for pairing.
       const QByteArray commonName = "D-LAN Core " + QByteArray(reinterpret_cast<const char*>(serial), sizeof serial).toHex();
-      if (!name || X509_NAME_add_entry_by_txt(name, "O", MBSTRING_ASC,
+      if (!name ||
+          X509_NAME_add_entry_by_txt(name.get(), "O", MBSTRING_ASC,
              reinterpret_cast<const unsigned char*>("D-LAN Core"), -1, -1, 0) != 1 ||
-          X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC,
+          X509_NAME_add_entry_by_txt(name.get(), "CN", MBSTRING_ASC,
              reinterpret_cast<const unsigned char*>(commonName.constData()), -1, -1, 0) != 1 ||
-          X509_set_issuer_name(cert.get(), name) != 1)
+          X509_set_subject_name(cert.get(), name.get()) != 1 ||
+          X509_set_issuer_name(cert.get(), name.get()) != 1)
          throw QString("Unable to name the remote-control TLS certificate");
 
       const auto addExtension = [&](int nid, const char* value) {

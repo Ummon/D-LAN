@@ -52,7 +52,7 @@ previously compiled static libraries compatible with macOS 26.
 
 ## OpenSSL for Windows
 
-Install OpenSSL 3 from the MSYS2 `clang64` environment, which uses the same C
+Install OpenSSL from the MSYS2 `clang64` environment, which uses the same C
 runtime (UCRT) as LLVM-MinGW:
 
 ```sh
@@ -69,7 +69,7 @@ case. To switch an existing build directory, clear the cached OpenSSL entries:
 cmake -S application -B application/build/<build-dir> -U 'OPENSSL_*' -U 'LIB_EAY*' -U 'SSL_EAY*' -DOPENSSL_ROOT_DIR=C:/msys64/clang64
 ```
 
-Configuring copies `libcrypto-3-x64.dll` and `libssl-3-x64.dll` to the `output`
+Configuring copies the matching `libcrypto` and `libssl` DLLs to the `output`
 directory, so executables run from the build directory do not load
 another OpenSSL build with the same file names from `PATH`.
 
@@ -125,8 +125,8 @@ an existing OpenSSL binary compatible with macOS 26.
 | `DLAN_PDB` | `ON` | Windows Clang: emit PDB symbols in non-Debug builds for crash reports and profiling |
 | `DLAN_BLAKE3_ROOT` | `C:/BLAKE3-1.8.7/c` | BLAKE3 location |
 | `DLAN_PROTOBUF_ROOT` | `C:/protobuf-36.1` | protobuf location |
-| `OPENSSL_ROOT_DIR` | `C:/msys64/clang64` on Windows, CMake search paths elsewhere | OpenSSL 3 headers and libraries |
-| `DLAN_OPENSSL_RUNTIME_DIR` | Inferred from the crypto library's installation | Windows packaging: directory containing the matching libcrypto and libssl DLLs |
+| `OPENSSL_ROOT_DIR` | `C:/msys64/clang64` on Windows, CMake search paths elsewhere | OpenSSL 3.2 or newer headers and libraries |
+| `DLAN_OPENSSL_RUNTIME_DIR` | Inferred from the crypto library's installation | Windows: directory containing the matching OpenSSL DLLs, copied to the build output; only libcrypto is packaged |
 
 ## Remote-control TLS
 
@@ -168,9 +168,11 @@ through a trusted channel before replacing the affected GUI pin (the refusal
 log identifies its path) with the new public certificate. Do not copy the
 private key to GUI machines. Deleting a pin instead repeats first-use trust.
 
-The build requires OpenSSL 3 development libraries. Windows packaging copies
-libcrypto/libssl DLLs alongside Qt's TLS plugins; set `DLAN_OPENSSL_RUNTIME_DIR`
-when they are not in the installation's `bin` directory. macOS packaging uses
+The build requires OpenSSL 3.2 or newer development libraries. Windows packaging
+uses Qt's Schannel plugin and copies only the libcrypto DLL, which D-LAN uses
+directly; set `DLAN_OPENSSL_RUNTIME_DIR` when it is not in the installation's
+`bin` directory. Qt's OpenSSL plugin is not packaged because it only loads the
+OpenSSL 3 DLLs, whereas D-LAN may be built with OpenSSL 4. macOS packaging uses
 Qt's Secure Transport plugin and deploys the linked libcrypto dependency.
 `macdeployqt` copies `libcrypto.3.dylib` into `Contents/Frameworks` and rewrites
 the executable dependencies to the bundled copy. No Homebrew installation is

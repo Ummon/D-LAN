@@ -157,9 +157,9 @@ def make_macos_app [build_dir?: path] {
     run_checked /bin/bash Setups/macOS/package.sh $release_directory $qt_sdk
 }
 
-def windows_openssl_dlls [release_directory: path] {
-    # Qt deploys its TLS plugins, but does not reliably copy dynamically loaded
-    # OpenSSL DLLs. Also ship libcrypto, used directly for certificate creation.
+def windows_libcrypto_dll [release_directory: path] {
+    # D-LAN uses libcrypto directly for certificate creation and key derivation.
+    # libssl isn't needed: Qt handles TLS with its Schannel backend.
     let configured_openssl = cache_value $release_directory DLAN_OPENSSL_RUNTIME_DIR
     let openssl_root = cache_value $release_directory OPENSSL_ROOT_DIR
     let openssl_bin = if not ($configured_openssl | is-empty) {
@@ -181,15 +181,14 @@ def windows_openssl_dlls [release_directory: path] {
     if not ($openssl_bin | path exists) {
         error make {msg: $"OpenSSL runtime directory does not exist: ($openssl_bin). Set DLAN_OPENSSL_RUNTIME_DIR to its bin directory."}
     }
-    ["libcrypto*.dll" "libssl*.dll"] | each {|pattern|
-        # Windows path separators are glob escapes. Match just the filename in
-        # a scoped directory, also keeping metacharacters in paths literal.
-        let matches = do { cd $openssl_bin; glob --no-dir $pattern }
-        if ($matches | length) != 1 {
-            error make {msg: $"Set DLAN_OPENSSL_RUNTIME_DIR to the OpenSSL 3 bin directory: expected one ($pattern) in ($openssl_bin)."}
-        }
-        $matches | first
+    let pattern = "libcrypto*.dll"
+    # Windows path separators are glob escapes. Match just the filename in
+    # a scoped directory, also keeping metacharacters in paths literal.
+    let matches = do { cd $openssl_bin; glob --no-dir $pattern }
+    if ($matches | length) != 1 {
+        error make {msg: $"Set DLAN_OPENSSL_RUNTIME_DIR to the OpenSSL bin directory: expected one ($pattern) in ($openssl_bin)."}
     }
+    $matches | first
 }
 
 def make_windows_setup [build_dir?: path] {
@@ -202,7 +201,7 @@ def make_windows_setup [build_dir?: path] {
 # Shared by the Inno Setup installer and the MSIX package.
 def prepare_windows_bundle [build_dir?: path] {
     let release_directory = get_release_directory $build_dir
-    let openssl_dlls = windows_openssl_dlls $release_directory
+    let libcrypto_dll = windows_libcrypto_dll $release_directory
     # Take the toolchain runtime from the compiler that built the release.
     let compiler = cache_value $release_directory CMAKE_CXX_COMPILER
     if ($compiler | is-empty) { error make {msg: "CMAKE_CXX_COMPILER is missing from the release CMake cache."} }
@@ -225,7 +224,7 @@ def prepare_windows_bundle [build_dir?: path] {
 
     cd setup_bundle
     cp $winpthread_dll .
-    cp ...$openssl_dlls .
+    cp $libcrypto_dll .
 
     mkdir styles
     cp -r ../../../styles/* styles/
@@ -235,12 +234,13 @@ def prepare_windows_bundle [build_dir?: path] {
     cp ...$translations languages/
 
     # Only the plugins D-LAN loads: widgets without OpenGL (no software renderer nor shader compilers),
-    # PNG (built in) and SVG images, SQLite and the OpenSSL TLS backend (OpenSSL is always deployed).
+    # PNG (built in) and SVG images, SQLite and the Schannel TLS backend.
+    # Qt's OpenSSL backend only loads OpenSSL 3 DLLs, it can't use the OpenSSL 4 libcrypto deployed for D-LAN.
     # The GUI always uses Fusion, the Windows style plugin isn't needed.
-    (run_checked windeployqt.exe --force-openssl --no-translations
+    (run_checked windeployqt.exe --no-translations
         --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-compiler
         --skip-plugin-types generic,networkinformation,styles
-        --exclude-plugins qgif,qicns,qico,qjpeg,qtga,qtiff,qwbmp,qwebp,qsqlibase,qsqlmimer,qsqloci,qsqlodbc,qsqlpsql,qcertonlybackend,qschannelbackend
+        --exclude-plugins qgif,qicns,qico,qjpeg,qtga,qtiff,qwbmp,qwebp,qsqlibase,qsqlmimer,qsqloci,qsqlodbc,qsqlpsql,qcertonlybackend,qopensslbackend
         D-LAN.Core.exe D-LAN.GUI.exe)
 }
 

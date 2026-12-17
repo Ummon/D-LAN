@@ -106,7 +106,9 @@ if(WIN32)
    else()
       get_filename_component(_dlan_openssl_bin "${OPENSSL_CRYPTO_LIBRARY}/../../bin" ABSOLUTE)
    endif()
-   file(GLOB _dlan_openssl_dlls "${_dlan_openssl_bin}/libcrypto-3*.dll" "${_dlan_openssl_bin}/libssl-3*.dll")
+   file(GLOB _dlan_openssl_dlls
+      "${_dlan_openssl_bin}/libcrypto-${OPENSSL_VERSION_MAJOR}*.dll"
+      "${_dlan_openssl_bin}/libssl-${OPENSSL_VERSION_MAJOR}*.dll")
    file(COPY ${_dlan_openssl_dlls} DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 endif()
 

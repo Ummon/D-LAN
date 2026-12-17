@@ -26,6 +26,12 @@ OutputBaseFilename={#AppName}-{#Version}{#VersionTag}-{#BuildTime}-Setup
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
 
+[InstallDelete]
+; Installed by the previous versions. Qt would prefer its OpenSSL backend to the Schannel one.
+Type: files; Name: "{app}/tls/qopensslbackend.dll"
+Type: files; Name: "{app}/libssl-3-x64.dll"
+Type: files; Name: "{app}/libcrypto-3-x64.dll"
+
 [Files]
 Source: "{#BundleDir}/*"; DestDir: "{app}"; Flags: comparetimestamp recursesubdirs createallsubdirs
 
